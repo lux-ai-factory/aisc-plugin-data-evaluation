@@ -13,7 +13,7 @@ from aisc_plugin_interface import (
 
 from .utils import Feature, FeatureType
 from .config_form import ConfigForm, FORM_UI_SCHEMA
-from .data_input_provider import DataFrameProvider
+from .data_input_provider import read_dataframe
 
 T = TypeVar("T")
 
@@ -25,13 +25,13 @@ DEFAULT_CONFIG = (
 @evaluation_input(
     name="evaluated-dataset",
     label="Evaluated Dataset",
-    input_provider_class=DataFrameProvider,
+    accepts=["table"],
     input_type=InputType.DATASET,
 )
 @evaluation_input(
     name="reference-dataset",
     label="Reference Dataset",
-    input_provider_class=DataFrameProvider,
+    accepts=["table"],
     input_type=InputType.DATASET,
 )
 class BaseDataPlugin(BaseEvaluationPlugin[ConfigForm]):
@@ -43,7 +43,9 @@ class BaseDataPlugin(BaseEvaluationPlugin[ConfigForm]):
     def feature_flags(self) -> PluginFeatureFlags:
         return PluginFeatureFlags(can_parse_config_from_dataset=True)
 
-    def parse_config_from_dataset(self, file_content: bytes) -> dict | None:
+    def parse_config_from_dataset(
+        self, file_content: bytes | Path | Any
+    ) -> dict | None:
         import pandas as pd
 
         self.logger.info("Parsing config from dataset")
@@ -57,9 +59,7 @@ class BaseDataPlugin(BaseEvaluationPlugin[ConfigForm]):
         )
 
         try:
-            input_provider = DataFrameProvider(file_content)
-            input_provider.get_data()
-            df: pd.DataFrame = input_provider.get_data()
+            df: pd.DataFrame = read_dataframe(file_content)
         except Exception:
             self.logger.exception("Failed to load dataset for config parsing")
             raise

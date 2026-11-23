@@ -106,23 +106,12 @@ class TestDataDriftPlugin:
             }
         )
 
-    def test_set_input_providers(self, data_drift_plugin, reference_df, similar_df):
+    def test_set_input_content(self, data_drift_plugin, reference_df, similar_df):
         import pandas as pd
 
-        reference_df_bytes = reference_df.to_csv(index=False).encode("utf-8")
-        evaluated_df_bytes = similar_df.to_csv(index=False).encode("utf-8")
+        data_drift_plugin.set_input_content("reference-dataset", reference_df)
+        data_drift_plugin.set_input_content("evaluated-dataset", similar_df)
 
-        data_drift_plugin.set_input_content("reference-dataset", reference_df_bytes)
-        data_drift_plugin.set_input_content("evaluated-dataset", evaluated_df_bytes)
-
-        assert (
-            data_drift_plugin._input_provider_instances.get("reference-dataset")
-            is not None
-        )
-        assert (
-            data_drift_plugin._input_provider_instances.get("evaluated-dataset")
-            is not None
-        )
         assert isinstance(
             data_drift_plugin.get_input_data("reference-dataset"), pd.DataFrame
         )
@@ -146,10 +135,9 @@ class TestDataDriftPlugin:
 
     def test_evaluate(self, data_drift_plugin, reference_df, drifted_df):
         reference_df_bytes = reference_df.to_csv(index=False).encode("utf-8")
-        evaluated_df_bytes = drifted_df.to_csv(index=False).encode("utf-8")
 
-        data_drift_plugin.set_input_content("reference-dataset", reference_df_bytes)
-        data_drift_plugin.set_input_content("evaluated-dataset", evaluated_df_bytes)
+        data_drift_plugin.set_input_content("reference-dataset", reference_df)
+        data_drift_plugin.set_input_content("evaluated-dataset", drifted_df)
 
         config_data = data_drift_plugin.parse_config_from_dataset(reference_df_bytes)
 

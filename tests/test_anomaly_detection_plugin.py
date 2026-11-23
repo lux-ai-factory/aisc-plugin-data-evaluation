@@ -93,23 +93,12 @@ class TestDataAnomalyPlugin:
             }
         )
 
-    def test_set_input_providers(self, data_anomaly_plugin, reference_df, normal_df):
+    def test_set_input_content(self, data_anomaly_plugin, reference_df, normal_df):
         import pandas as pd
 
-        reference_df_bytes = reference_df.to_csv(index=False).encode("utf-8")
-        evaluated_df_bytes = normal_df.to_csv(index=False).encode("utf-8")
+        data_anomaly_plugin.set_input_content("reference-dataset", reference_df)
+        data_anomaly_plugin.set_input_content("evaluated-dataset", normal_df)
 
-        data_anomaly_plugin.set_input_content("reference-dataset", reference_df_bytes)
-        data_anomaly_plugin.set_input_content("evaluated-dataset", evaluated_df_bytes)
-
-        assert (
-            data_anomaly_plugin._input_provider_instances.get("reference-dataset")
-            is not None
-        )
-        assert (
-            data_anomaly_plugin._input_provider_instances.get("evaluated-dataset")
-            is not None
-        )
         assert isinstance(
             data_anomaly_plugin.get_input_data("reference-dataset"), pd.DataFrame
         )
@@ -133,10 +122,9 @@ class TestDataAnomalyPlugin:
 
     def test_evaluate(self, data_anomaly_plugin, reference_df, anomalous_df):
         reference_df_bytes = reference_df.to_csv(index=False).encode("utf-8")
-        evaluated_df_bytes = anomalous_df.to_csv(index=False).encode("utf-8")
 
-        data_anomaly_plugin.set_input_content("reference-dataset", reference_df_bytes)
-        data_anomaly_plugin.set_input_content("evaluated-dataset", evaluated_df_bytes)
+        data_anomaly_plugin.set_input_content("reference-dataset", reference_df)
+        data_anomaly_plugin.set_input_content("evaluated-dataset", anomalous_df)
 
         config_data = data_anomaly_plugin.parse_config_from_dataset(reference_df_bytes)
 

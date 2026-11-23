@@ -24,14 +24,14 @@ uv sync
 
 ## Quick Start
 
-Both plugins take a reference dataset (training data) and an evaluated dataset (test data) as `*.csv` or `*.parquet` files.
+Both plugins take a reference dataset (training data) and an evaluated dataset (test data) as `*.csv` or `*.parquet` files. The runtime resolves a data adapter for the component's format and hands the produced `pandas.DataFrame` to the plugin (ADR 0009 D-22).
 
 ```python
 from aisc_plugin_data_evaluation import DataDriftPlugin
 
 plugin = DataDriftPlugin()
-plugin.set_input_content("reference-dataset", train_data_bytes)
-plugin.set_input_content("evaluated-dataset", test_data_bytes)
+plugin.set_input_content("reference-dataset", reference_df)
+plugin.set_input_content("evaluated-dataset", evaluated_df)
 
 results = plugin.evaluate({
     "features": [...],
@@ -197,7 +197,7 @@ src/aisc_plugin_data_evaluation/
 ├── __init__.py              # Public exports
 ├── base_data_plugin.py      # Abstract base class for plugins
 ├── config_form.py           # Pydantic config + UI schema
-├── data_input_provider.py   # CSV/Parquet data reader
+├── data_input_provider.py   # CSV/Parquet dataset reader + windowing helper
 ├── iterators.py             # Date windowing utilities
 ├── utils.py                 # Shared utilities and decorators
 ├── data_anomaly/
