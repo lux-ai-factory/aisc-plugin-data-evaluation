@@ -24,7 +24,9 @@ uv sync
 
 ## Quick Start
 
-Both plugins take a reference dataset (training data) and an evaluated dataset (test data) through **dataset input slots**, and the feature list through a **project datashape** input slot (ADR 0009). The runtime resolves a data adapter for each component's format and hands the produced `pandas.DataFrame` to the plugin (ADR 0009 D-22); the plugin reads the features from the datashape instead of deriving them from an upload.
+Both plugins take a reference dataset (training data) and an evaluated dataset (test data) through **dataset input slots**, and the data shape through a **project datashape** input slot (ADR 0009). The runtime resolves a data adapter for each component's format and hands the produced `pandas.DataFrame` to the plugin (ADR 0009 D-22); the plugin reads the features from the datashape instead of deriving them from an upload.
+
+The **target** and **date** features are the datashape features whose `role` is `target` / `date` — mark them in the AI System's Data Shape (the `Role` dropdown next to each feature). A feature with role `target`, `date` or `ignore` is not evaluated.
 
 ```python
 from aisc_plugin_data_evaluation import DataDriftPlugin
@@ -35,10 +37,8 @@ plugin.set_input_content("reference-dataset", reference_df)
 plugin.set_input_content("evaluated-dataset", evaluated_df)
 
 results = plugin.evaluate({
-    "target_feature": "label",
-    "date_feature": "timestamp",  # optional
-    "frequency": "7D",            # optional
-    "window_size": "30D",         # optional
+    "frequency": "7D",    # optional, needs a feature with the date role
+    "window_size": "30D", # optional, needs a feature with the date role
 })
 ```
 
@@ -112,17 +112,17 @@ Detects anomalies in the evaluated dataset compared to the reference dataset.
 
 ## Time-Windowed Evaluation
 
-Metrics can be computed over the entire dataset or over temporal windows:
+Metrics can be computed over the entire dataset or over temporal windows. Windowing is enabled by marking a datashape feature with the `date` role and setting `frequency` / `window_size`:
 
 ```python
 config = {
-    "date_feature": "timestamp",  # Column containing dates
+    # a datashape feature with role="date" provides the timestamp column
     "frequency": "7D",            # Window hop size (e.g., weekly)
     "window_size": "30D",         # Window duration (e.g., 30 days)
 }
 ```
 
-This produces metrics for each time window, useful for monitoring data quality over time.
+If no feature has the `date` role, the dataset is evaluated as a single window.
 
 ## Validation & test coverage
 

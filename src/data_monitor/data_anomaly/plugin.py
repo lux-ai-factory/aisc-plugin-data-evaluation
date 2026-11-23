@@ -1,6 +1,6 @@
 from typing import Any
 
-from aisc_plugin_interface import MetricVisualization, ChartType
+from aisc_plugin_interface import ChartType, MetricVisualization
 
 from ..base_data_plugin import BaseDataPlugin
 from ..data_input_provider import dataframe_iter
@@ -35,13 +35,13 @@ class DataAnomalyPlugin(BaseDataPlugin):
         config = self.validate_config_form_data(config_data)
         self.logger.info("Starting anomaly evaluation")
 
-        target_col = config.target_feature
-        date_feature = config.date_feature
         frequency = config.frequency.strip()
         window_size = config.window_size.strip()
 
-        # The feature list is a project datashape component (ADR 0009): the run
-        # runtime hands it to the plugin through the "datashape" input slot.
+        # The feature list, target and date come from the project datashape
+        # component (ADR 0009): the run runtime hands it to the plugin through the
+        # "datashape" input slot, and the target/date are the features whose role
+        # is "target"/"date".
         datashape = self.get_input_datashape("datashape")
         if datashape is None:
             raise ValueError(
@@ -49,11 +49,22 @@ class DataAnomalyPlugin(BaseDataPlugin):
                 "'datashape' input."
             )
 
+        target_feature = datashape.get_target_feature()
+        date_feature_obj = datashape.get_date_feature()
+        date_feature = date_feature_obj.name if date_feature_obj is not None else None
+
+        if target_feature is None:
+            self.logger.info(
+                "No feature has the 'target' role; evaluating every non-date feature."
+            )
+        if date_feature is None:
+            self.logger.info(
+                "No feature has the 'date' role; evaluating the dataset as a single "
+                "window."
+            )
+
         features = [
-            f
-            for f in datashape.features
-            if f.name not in (target_col, date_feature)
-            and f.role not in ("target", "date", "ignore")
+            f for f in datashape.features if f.role not in ("target", "date", "ignore")
         ]
         self.logger.info("Parsed %d features from datashape", len(features))
 

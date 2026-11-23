@@ -3,11 +3,11 @@
 from datetime import datetime
 from uuid import uuid4
 
-import pytest
 import numpy as np
 import pandas as pd
-
+import pytest
 from aisc_plugin_interface import DataShape, Feature
+
 from data_monitor import DataAnomalyPlugin
 
 
@@ -22,11 +22,14 @@ def make_datashape(features: list[Feature]) -> dict:
     ).model_dump()
 
 
-def numeric_feature(name: str, min_: float, max_: float) -> Feature:
+def numeric_feature(
+    name: str, min_: float, max_: float, role: str = "feature"
+) -> Feature:
     return Feature(
         name=name,
         dtype="float64",
         semantic_type="numeric",
+        role=role,
         null_count=0,
         unique_count=100,
         min=min_,
@@ -34,13 +37,25 @@ def numeric_feature(name: str, min_: float, max_: float) -> Feature:
     )
 
 
-def categorical_feature(name: str) -> Feature:
+def categorical_feature(name: str, role: str = "feature") -> Feature:
     return Feature(
         name=name,
         dtype="object",
         semantic_type="categorical",
+        role=role,
         null_count=0,
         unique_count=3,
+    )
+
+
+def date_feature(name: str, role: str = "date") -> Feature:
+    return Feature(
+        name=name,
+        dtype="datetime64[ns]",
+        semantic_type="datetime",
+        role=role,
+        null_count=0,
+        unique_count=100,
     )
 
 
@@ -143,6 +158,42 @@ class TestDataAnomalyPlugin:
         datashape = data_anomaly_plugin.get_input_datashape("datashape")
         assert datashape is not None
         assert [f.name for f in datashape.features] == ["age", "score", "category"]
+
+    def test_target_and_date_roles_are_excluded_from_features(
+        self, data_anomaly_plugin
+    ):
+        """target/date come from the datashape roles, not from config."""
+        rng = np.random.default_rng(0)
+        frame = pd.DataFrame(
+            {
+                "timestamp": pd.date_range("2024-01-01", periods=60, freq="D"),
+                "age": rng.integers(18, 65, 60),
+                "label": rng.integers(0, 2, 60),
+            }
+        )
+        data_anomaly_plugin.set_input_content("reference-dataset", frame)
+        data_anomaly_plugin.set_input_content("evaluated-dataset", frame)
+        data_anomaly_plugin.set_input_content(
+            "datashape",
+            make_datashape(
+                [
+                    date_feature("timestamp"),
+                    numeric_feature("age", 18.0, 65.0),
+                    numeric_feature("label", 0.0, 1.0, role="target"),
+                ]
+            ),
+        )
+
+        results = data_anomaly_plugin.evaluate({})
+
+        descriptions = [
+            m.get("description") or ""
+            for m in results["Upper Constraint Violations"]
+            + results["Distribution Outlier"]
+        ]
+        assert all("label" not in d for d in descriptions)
+        assert all("timestamp" not in d for d in descriptions)
+        assert any("age" in d for d in descriptions)
 
     def test_evaluate_requires_datashape(self, data_anomaly_plugin, reference_df):
         data_anomaly_plugin.set_input_content("reference-dataset", reference_df)

@@ -1,10 +1,10 @@
 """Tests for TabularDriftDetector."""
 
-import pytest
-import pandas as pd
 import numpy as np
-
+import pandas as pd
+import pytest
 from aisc_plugin_interface import Feature
+
 from data_monitor.data_drift.drift_detector import TabularDriftDetector
 
 

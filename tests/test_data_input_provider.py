@@ -1,8 +1,8 @@
 """Tests for dataframe_iter."""
 
-import pytest
-import pandas as pd
 import numpy as np
+import pandas as pd
+import pytest
 
 from data_monitor.data_input_provider import (
     dataframe_iter,
