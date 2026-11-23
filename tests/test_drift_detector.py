@@ -4,7 +4,7 @@ import pytest
 import pandas as pd
 import numpy as np
 
-from data_monitor.utils import Feature, FeatureType
+from aisc_plugin_interface import Feature
 from data_monitor.data_drift.drift_detector import TabularDriftDetector
 
 
@@ -15,15 +15,39 @@ class TestTabularDriftDetector:
     def numeric_features(self):
         """Create numeric features."""
         return [
-            Feature(name="age", min=0.0, max=100.0, type=FeatureType.INTEGER),
-            Feature(name="income", min=0.0, max=200000.0, type=FeatureType.FLOAT),
+            Feature(
+                name="age",
+                dtype="int64",
+                semantic_type="numeric",
+                null_count=0,
+                unique_count=100,
+                min=0.0,
+                max=100.0,
+            ),
+            Feature(
+                name="income",
+                dtype="float64",
+                semantic_type="numeric",
+                null_count=0,
+                unique_count=100,
+                min=0.0,
+                max=200000.0,
+            ),
         ]
 
     @pytest.fixture
     def categorical_features(self):
         """Create categorical features."""
         return [
-            Feature(name="category", min=0.0, max=0.0, type=FeatureType.CATEGORICAL),
+            Feature(
+                name="category",
+                dtype="object",
+                semantic_type="categorical",
+                null_count=0,
+                unique_count=3,
+                min=0.0,
+                max=0.0,
+            ),
         ]
 
     @pytest.fixture

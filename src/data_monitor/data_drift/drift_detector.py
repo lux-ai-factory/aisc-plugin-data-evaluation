@@ -17,8 +17,8 @@ from datetime import datetime
 from typing import Any
 
 import pandas as pd
+from aisc_plugin_interface import Feature
 
-from ..utils import Feature, FeatureType
 from .calibration import (
     CalibratedThresholds,
     calibrate,
@@ -204,12 +204,12 @@ class TabularDriftDetector:
         mode = "block" if is_ts else "iid"
         logger.info("Calibrating thresholds (mode=%s, n_boot=%d)...", mode, self.n_boot)
 
-        # Build feature_kinds from config so calibration matches eval-time logic.
+        # Build feature_kinds from the datashape so calibration matches eval-time logic.
         feature_kinds = {}
         for f in self.features:
-            if f.type in (FeatureType.INTEGER, FeatureType.FLOAT):
+            if f.semantic_type == "numeric":
                 feature_kinds[f.name] = "numeric"
-            elif f.type == FeatureType.CATEGORICAL:
+            elif f.semantic_type in ("categorical", "text", "boolean"):
                 feature_kinds[f.name] = "categorical"
 
         self.thresholds = calibrate(
@@ -237,7 +237,7 @@ class TabularDriftDetector:
         """Evaluate a window against the calibrated reference.
 
         Returns the same list-of-dicts format as the previous detector:
-            [{metric_name: {score, time, description, feature_pid}}, ...]
+            [{metric_name: {score, time, description}}, ...]
         """
         assert self.reference is not None and self.thresholds is not None, (
             "Must call fit() before evaluating."
@@ -267,18 +267,17 @@ class TabularDriftDetector:
         # Per-feature univariate (diagnostic)
         per_feature_results: dict[str, dict[str, MetricResult]] = {}
         per_feature_ensemble: dict[str, float] = {}
-        feature_pids = {f.name: f.pid for f in self.features}
 
-        # Respect the config's declared feature type (Integer/Float -> numeric;
-        # Categorical -> categorical). Fall back to dtype inference only if
-        # the feature wasn't in the config.
-        feat_type_map = {f.name: f.type for f in self.features}
+        # Respect the datashape's declared semantic type (numeric -> numeric;
+        # categorical/text/boolean -> categorical). Fall back to dtype inference
+        # only if the feature wasn't in the datashape.
+        feat_type_map = {f.name: f.semantic_type for f in self.features}
 
         def _kind_of(feat: str) -> str:
             ft = feat_type_map.get(feat)
-            if ft in (FeatureType.INTEGER, FeatureType.FLOAT):
+            if ft == "numeric":
                 return "numeric"
-            if ft == FeatureType.CATEGORICAL:
+            if ft in ("categorical", "text", "boolean"):
                 return "categorical"
             return (
                 "numeric" if pd.api.types.is_numeric_dtype(ref[feat]) else "categorical"
@@ -411,7 +410,6 @@ class TabularDriftDetector:
         # not the raw scale; the flag is `score > score_thr`.
         nbr_drifted_features = 0
         for feat, metric_results in per_feature_results.items():
-            pid = feature_pids.get(feat)
             for metric_name, r in metric_results.items():
                 t = self.thresholds.univariate.get((metric_name, feat))
                 parts = [f"raw_stat={r.raw:.4g}"]
@@ -429,7 +427,6 @@ class TabularDriftDetector:
                             score=float(r.score),
                             time=date,
                             description=desc,
-                            feature_pid=str(pid) if pid is not None else None,
                         )
                     }
                 )
@@ -448,7 +445,6 @@ class TabularDriftDetector:
                         score=float(per_feature_ensemble[feat]),
                         time=date,
                         description=feat,
-                        feature_pid=str(pid) if pid is not None else None,
                     )
                 }
             )

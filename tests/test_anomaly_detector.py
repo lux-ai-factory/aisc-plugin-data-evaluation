@@ -4,7 +4,7 @@ import pytest
 import pandas as pd
 import numpy as np
 
-from data_monitor.utils import Feature, FeatureType
+from aisc_plugin_interface import Feature
 from data_monitor.data_anomaly.anomaly_detector import (
     TabularAnomalyDetector,
 )
@@ -17,15 +17,39 @@ class TestTabularAnomalyDetector:
     def numeric_features(self):
         """Create numeric features with defined min/max."""
         return [
-            Feature(name="age", min=18.0, max=65.0, type=FeatureType.INTEGER),
-            Feature(name="score", min=0.0, max=100.0, type=FeatureType.FLOAT),
+            Feature(
+                name="age",
+                dtype="int64",
+                semantic_type="numeric",
+                null_count=0,
+                unique_count=100,
+                min=18.0,
+                max=65.0,
+            ),
+            Feature(
+                name="score",
+                dtype="float64",
+                semantic_type="numeric",
+                null_count=0,
+                unique_count=100,
+                min=0.0,
+                max=100.0,
+            ),
         ]
 
     @pytest.fixture
     def categorical_features(self):
         """Create categorical features."""
         return [
-            Feature(name="category", min=0.0, max=0.0, type=FeatureType.CATEGORICAL),
+            Feature(
+                name="category",
+                dtype="object",
+                semantic_type="categorical",
+                null_count=0,
+                unique_count=3,
+                min=0.0,
+                max=0.0,
+            ),
         ]
 
     @pytest.fixture

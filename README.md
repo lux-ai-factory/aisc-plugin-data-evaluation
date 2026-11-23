@@ -24,17 +24,17 @@ uv sync
 
 ## Quick Start
 
-Both plugins take a reference dataset (training data) and an evaluated dataset (test data) as `*.csv` or `*.parquet` files. The runtime resolves a data adapter for the component's format and hands the produced `pandas.DataFrame` to the plugin (ADR 0009 D-22).
+Both plugins take a reference dataset (training data) and an evaluated dataset (test data) through **dataset input slots**, and the feature list through a **project datashape** input slot (ADR 0009). The runtime resolves a data adapter for each component's format and hands the produced `pandas.DataFrame` to the plugin (ADR 0009 D-22); the plugin reads the features from the datashape instead of deriving them from an upload.
 
 ```python
 from aisc_plugin_data_evaluation import DataDriftPlugin
 
 plugin = DataDriftPlugin()
+plugin.set_input_content("datashape", datashape)          # project Data Shape component
 plugin.set_input_content("reference-dataset", reference_df)
 plugin.set_input_content("evaluated-dataset", evaluated_df)
 
 results = plugin.evaluate({
-    "features": [...],
     "target_feature": "label",
     "date_feature": "timestamp",  # optional
     "frequency": "7D",            # optional
@@ -196,8 +196,8 @@ git commit --no-verify -m "message"
 src/aisc_plugin_data_evaluation/
 ├── __init__.py              # Public exports
 ├── base_data_plugin.py      # Abstract base class for plugins
-├── config_form.py           # Pydantic config + UI schema
-├── data_input_provider.py   # CSV/Parquet dataset reader + windowing helper
+├── config_form.py           # Pydantic config
+├── data_input_provider.py   # Time-window helper
 ├── iterators.py             # Date windowing utilities
 ├── utils.py                 # Shared utilities and decorators
 ├── data_anomaly/

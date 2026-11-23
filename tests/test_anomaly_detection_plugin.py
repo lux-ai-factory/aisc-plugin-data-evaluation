@@ -1,16 +1,47 @@
 """Integration tests for anomaly detection plugin using real datasets."""
 
-from pathlib import Path
+from datetime import datetime
+from uuid import uuid4
 
 import pytest
 import numpy as np
 import pandas as pd
 
+from aisc_plugin_interface import DataShape, Feature
 from data_monitor import DataAnomalyPlugin
-from data_monitor.utils import Feature, FeatureType
 
 
-DATASETS_DIR = Path(__file__).parent.parent / "datasets" / "classification"
+def make_datashape(features: list[Feature]) -> dict:
+    """Build a serialised project datashape payload (ADR 0009)."""
+    return DataShape(
+        source_dataset_pid=uuid4(),
+        source_format="csv",
+        derived_at=datetime.now(),
+        row_count=100,
+        features=features,
+    ).model_dump()
+
+
+def numeric_feature(name: str, min_: float, max_: float) -> Feature:
+    return Feature(
+        name=name,
+        dtype="float64",
+        semantic_type="numeric",
+        null_count=0,
+        unique_count=100,
+        min=min_,
+        max=max_,
+    )
+
+
+def categorical_feature(name: str) -> Feature:
+    return Feature(
+        name=name,
+        dtype="object",
+        semantic_type="categorical",
+        null_count=0,
+        unique_count=3,
+    )
 
 
 @pytest.fixture
@@ -43,20 +74,11 @@ class TestDataAnomalyPlugin:
         ]
         assert metric_names == expected
 
-    @pytest.fixture
-    def numeric_features(self):
-        """Create numeric features with defined min/max."""
-        return [
-            Feature(name="age", min=18.0, max=65.0, type=FeatureType.INTEGER),
-            Feature(name="score", min=0.0, max=100.0, type=FeatureType.FLOAT),
-        ]
-
-    @pytest.fixture
-    def categorical_features(self):
-        """Create categorical features."""
-        return [
-            Feature(name="category", min=0.0, max=0.0, type=FeatureType.CATEGORICAL),
-        ]
+    def test_cannot_parse_config_from_dataset(self, data_anomaly_plugin):
+        """The data shape is a project datashape, not derived from an upload."""
+        assert (
+            data_anomaly_plugin.feature_flags.can_parse_config_from_dataset is False
+        )
 
     @pytest.fixture
     def reference_df(self):
@@ -93,6 +115,15 @@ class TestDataAnomalyPlugin:
             }
         )
 
+    def _datashape(self) -> dict:
+        return make_datashape(
+            [
+                numeric_feature("age", 18.0, 65.0),
+                numeric_feature("score", 0.0, 100.0),
+                categorical_feature("category"),
+            ]
+        )
+
     def test_set_input_content(self, data_anomaly_plugin, reference_df, normal_df):
         import pandas as pd
 
@@ -106,29 +137,26 @@ class TestDataAnomalyPlugin:
             data_anomaly_plugin.get_input_data("evaluated-dataset"), pd.DataFrame
         )
 
-    def test_parse_config_from_dataset(self, data_anomaly_plugin, reference_df):
-        reference_df_bytes = reference_df.to_csv(index=False).encode("utf-8")
-        config = data_anomaly_plugin.parse_config_from_dataset(reference_df_bytes)
+    def test_read_datashape_input(self, data_anomaly_plugin):
+        data_anomaly_plugin.set_input_content("datashape", self._datashape())
 
-        assert config is not None
-        assert "features" in config
-        assert len(config["features"]) > 0
-        # Check that features have expected structure
-        for feature in config["features"]:
-            assert "name" in feature
-            assert "type" in feature
-            assert "min" in feature
-            assert "max" in feature
+        datashape = data_anomaly_plugin.get_input_datashape("datashape")
+        assert datashape is not None
+        assert [f.name for f in datashape.features] == ["age", "score", "category"]
+
+    def test_evaluate_requires_datashape(self, data_anomaly_plugin, reference_df):
+        data_anomaly_plugin.set_input_content("reference-dataset", reference_df)
+        data_anomaly_plugin.set_input_content("evaluated-dataset", reference_df)
+
+        with pytest.raises(ValueError, match="datashape"):
+            data_anomaly_plugin.evaluate({})
 
     def test_evaluate(self, data_anomaly_plugin, reference_df, anomalous_df):
-        reference_df_bytes = reference_df.to_csv(index=False).encode("utf-8")
-
         data_anomaly_plugin.set_input_content("reference-dataset", reference_df)
         data_anomaly_plugin.set_input_content("evaluated-dataset", anomalous_df)
+        data_anomaly_plugin.set_input_content("datashape", self._datashape())
 
-        config_data = data_anomaly_plugin.parse_config_from_dataset(reference_df_bytes)
-
-        results = data_anomaly_plugin.evaluate(config_data)
+        results = data_anomaly_plugin.evaluate({})
 
         assert isinstance(results, dict)
         # Check all expected metrics are present

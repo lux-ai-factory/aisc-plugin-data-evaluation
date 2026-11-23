@@ -49,16 +49,28 @@ class DataDriftPlugin(BaseDataPlugin):
 
         config = self.validate_config_form_data(config_data)
         self.logger.info("Starting drift evaluation")
-        self.logger.info("Parsed %d features from config", len(config.features))
 
         target_col = config.target_feature
         date_feature = config.date_feature
         frequency = config.frequency.strip()
         window_size = config.window_size.strip()
 
+        # The feature list is a project datashape component (ADR 0009): the run
+        # runtime hands it to the plugin through the "datashape" input slot.
+        datashape = self.get_input_datashape("datashape")
+        if datashape is None:
+            raise ValueError(
+                "A datashape input is required: bind a Data Shape component to the "
+                "'datashape' input."
+            )
+
         features = [
-            f for f in config.features if f.name not in (target_col, date_feature)
+            f
+            for f in datashape.features
+            if f.name not in (target_col, date_feature)
+            and f.role not in ("target", "date", "ignore")
         ]
+        self.logger.info("Parsed %d features from datashape", len(features))
 
         if not features:
             self.logger.warning(

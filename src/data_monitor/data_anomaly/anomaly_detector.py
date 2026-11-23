@@ -3,8 +3,7 @@ from itertools import chain
 from typing import Any
 
 import pandas as pd
-
-from ..utils import Feature, FeatureType
+from aisc_plugin_interface import Feature
 
 
 class TabularAnomalyDetector:
@@ -32,12 +31,12 @@ class TabularAnomalyDetector:
 
         for feature in features:
             col = feature.name
-            if feature.type in (FeatureType.INTEGER, FeatureType.FLOAT):
+            if feature.semantic_type == "numeric":
                 self.numeric_features.add(col)
                 self.features.append(feature)
                 self.features_names.append(col)
 
-            elif feature.type == FeatureType.CATEGORICAL:
+            elif feature.semantic_type in ("categorical", "text", "boolean"):
                 self.categorical_features.add(col)
                 self.features.append(feature)
                 self.features_names.append(col)
@@ -160,8 +159,18 @@ class TabularAnomalyDetector:
                 violations = (eval_series < lower) | (eval_series > upper)
                 dist_violations = int(violations.sum())
 
-            max_violations = int((eval_series > feature.max).sum())
-            min_violations = int((eval_series < feature.min).sum())
+            # min/max are optional in the interface Feature; treat a missing
+            # bound as "no constraint" rather than comparing against None.
+            max_violations = (
+                int((eval_series > feature.max).sum())
+                if feature.max is not None
+                else 0
+            )
+            min_violations = (
+                int((eval_series < feature.min).sum())
+                if feature.min is not None
+                else 0
+            )
 
             metrics.extend(
                 [
