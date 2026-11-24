@@ -14,6 +14,51 @@ class DataDriftPlugin(BaseDataPlugin):
 
     ui_icon = "alt_route"
 
+    description = """
+    Measures **data drift** between a baseline reference dataset and a more recent
+    evaluated dataset. A tabular drift detector is fitted on the reference features,
+    then every time window of the evaluated data is scored — combining a
+    multivariate channel (C2ST, MMD), a per-feature ensemble, and per-feature
+    univariate diagnostics (PSI, KS, Wasserstein, JSD, SMD, Anderson–Darling,
+    Levene for numeric; chi², JSD, TVD, PSI for categorical).
+
+    ## What you need
+
+    | Slot | Bind an AI component |
+    | --- | --- |
+    | `reference-dataset` | A **Dataset** component with the baseline data (table adapter, e.g. `csv`). |
+    | `evaluated-dataset` | A **Dataset** component with the data to compare (table adapter). |
+    | `datashape` | The project's **Data Shape**, derived from a dataset; mark each feature's **Role** and **Type** in AI System settings. |
+
+    ## Set up
+
+    1. Under *Project settings → AI System*, add the **Dataset** components for the
+       reference and evaluated data (format `csv`, which the built-in adapter
+       produces as a table), plus a **Data Shape** derived from a dataset.
+    2. In the Data Shape, set each feature's **Role** (`feature`, `target`, `date`,
+       `ignore`) and **Type**. Mark a **target** role and, to window over time, a
+       **date** role.
+    3. No project settings or secrets are required under *Settings → Configuration
+       data*.
+    4. Start the evaluation and bind the two datasets to `reference-dataset` and
+       `evaluated-dataset`, the Data Shape to `datashape`, choosing the data
+       adapters disclosed per slot.
+
+    ## Config
+
+    - **Frequency** — cadence of the time-series windows (e.g. `30D`, `1M`).
+    - **Window Size** — width of each analysis window (e.g. `90 days`, `3 months`).
+
+    ## Notes
+
+    - A `datashape` input is required.
+    - Only features whose role is not `target`, `date` or `ignore` are evaluated;
+      a `target` role is optional here.
+    - **Frequency** and **Window Size** only apply when a feature has the `date`
+      role — otherwise the evaluated dataset is treated as a single window.
+    - Runs produce a `results.csv` artifact of the per-window metrics.
+    """
+
     drift_metric_names = [
         # Top-line decision
         "drift_flag",
