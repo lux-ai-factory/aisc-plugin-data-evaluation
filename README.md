@@ -24,7 +24,7 @@ uv sync
 
 ## Quick Start
 
-Both plugins take a reference dataset (training data) and an evaluated dataset (test data) through **dataset input slots**, and the data shape through a **project datashape** input slot (ADR 0009). The runtime resolves a data adapter for each component's format and hands the produced `pandas.DataFrame` to the plugin (ADR 0009 D-22); the plugin reads the features from the datashape instead of deriving them from an upload.
+Both plugins take a reference dataset (training data) and an evaluated dataset (test data) through **dataset input slots**, and the data shape through a **project datashape** input slot (ADR 0009). The runtime resolves a data adapter for each component's format and hands the produced `pandas.DataFrame` to the plugin; the plugin reads the features from the datashape instead of deriving them from an upload.
 
 The **target** and **date** features are the datashape features whose `role` is `target` / `date` — mark them in the AI System's Data Shape (the `Role` dropdown next to each feature). A feature with role `target`, `date` or `ignore` is not evaluated.
 
